@@ -103,6 +103,7 @@ public class ThermalDiagnosticService: ObservableObject {
     
     private let queue = DispatchQueue(label: "com.batteryscope.thermal", qos: .userInitiated)
     private var timer: Timer?
+    private var blocksCancellable: AnyCancellable?
     private var historyFileURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let dir = appSupport.appendingPathComponent("BatteryScope", isDirectory: true)
@@ -112,6 +113,12 @@ public class ThermalDiagnosticService: ObservableObject {
     
     private init() {
         loadHistory()
+        blocksCancellable = BatteryService.shared.$todayHalfHourBlocks
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] blocks in
+                guard let self = self, !blocks.isEmpty else { return }
+                self.seedFromBatteryBlocksIfNeeded(blocks: blocks)
+            }
         runDiagnostic()
         timer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: true) { [weak self] _ in
             self?.runDiagnostic()
@@ -124,34 +131,39 @@ public class ThermalDiagnosticService: ObservableObject {
             let cutoff = Date().addingTimeInterval(-12 * 3600)
             self.tempHistory = Array(decoded.filter { $0.timestamp >= cutoff }.suffix(36))
         }
+        seedFromBatteryBlocksIfNeeded(blocks: BatteryService.shared.todayHalfHourBlocks)
+    }
+    
+    private func seedFromBatteryBlocksIfNeeded(blocks: [TodayHalfHourBlock]) {
+        guard self.tempHistory.count < 8, !blocks.isEmpty else { return }
+        let earliestExisting = self.tempHistory.first?.timestamp ?? Date()
+        let relevantBlocks = blocks.filter { $0.startTime < earliestExisting.addingTimeInterval(-60) }.suffix(14)
+        guard !relevantBlocks.isEmpty else { return }
         
-        // If we have very few live samples yet, seed recent interval context from BatteryService
-        if self.tempHistory.count < 6 {
-            let blocks = BatteryService.shared.todayHalfHourBlocks.suffix(12)
-            let baseBatt = max(28.0, BatteryService.shared.snapshot.temperature)
-            var seeded: [ThermalHistorySample] = []
-            for block in blocks {
-                let estCpu = block.isSleeping ? 3.0 : min(65.0, max(8.0, block.batteryDrainPercent * 4.5 + (block.isCharging ? 10.0 : 0.0)))
-                let estTemp = block.isSleeping ? (baseBatt - 1.5) : (baseBatt + 2.2 + (estCpu / 25.0))
-                let sev: ThermalSeverity = estTemp >= 42.0 ? .critical : (estTemp >= 38.0 ? .high : (estTemp >= 34.5 ? .moderate : .optimal))
-                let topName = block.topApps.first?.appName ?? (block.isSleeping ? "Standby" : "macOS")
-                seeded.append(ThermalHistorySample(
-                    id: UUID(),
-                    timestamp: block.startTime,
-                    tempC: estTemp,
-                    batteryTempC: block.isSleeping ? baseBatt - 1.5 : baseBatt,
-                    cpuNormalizedPercent: estCpu,
-                    powerWatts: block.totalMWh / 100.0,
-                    topProcessName: topName,
-                    isCharging: block.isCharging,
-                    severityRaw: sev.rawValue
-                ))
-            }
-            if !seeded.isEmpty {
-                let existing = self.tempHistory
-                let lastSeededTime = seeded.last?.timestamp ?? .distantPast
-                let newerLive = existing.filter { $0.timestamp > lastSeededTime }
-                self.tempHistory = Array((seeded + newerLive).suffix(36))
+        let baseBatt = max(28.0, BatteryService.shared.snapshot.temperature)
+        var seeded: [ThermalHistorySample] = []
+        for block in relevantBlocks {
+            let estCpu = block.isSleeping ? 3.0 : min(65.0, max(8.0, block.batteryDrainPercent * 4.5 + (block.isCharging ? 10.0 : 0.0)))
+            let estTemp = block.isSleeping ? (baseBatt - 1.5) : (baseBatt + 2.2 + (estCpu / 25.0))
+            let sev: ThermalSeverity = estTemp >= 42.0 ? .critical : (estTemp >= 38.0 ? .high : (estTemp >= 34.5 ? .moderate : .optimal))
+            let topName = block.topApps.first?.appName ?? (block.isSleeping ? "Standby" : "macOS")
+            seeded.append(ThermalHistorySample(
+                id: UUID(),
+                timestamp: block.startTime,
+                tempC: estTemp,
+                batteryTempC: block.isSleeping ? baseBatt - 1.5 : baseBatt,
+                cpuNormalizedPercent: estCpu,
+                powerWatts: block.totalMWh / 100.0,
+                topProcessName: topName,
+                isCharging: block.isCharging,
+                severityRaw: sev.rawValue
+            ))
+        }
+        if !seeded.isEmpty {
+            let merged = Array((seeded + self.tempHistory).suffix(36))
+            self.tempHistory = merged
+            self.queue.async {
+                self.saveHistory(merged)
             }
         }
     }
