@@ -51,6 +51,7 @@ public struct ShieldShape: Shape {
 public struct ThermalDiagnosticView: View {
     @ObservedObject var service = ThermalDiagnosticService.shared
     @ObservedObject var locMgr = LocalizationManager.shared
+    @State private var hoveredSample: ThermalHistorySample? = nil
     
     private let columns = [
         GridItem(.flexible(), spacing: 16),
@@ -62,7 +63,10 @@ public struct ThermalDiagnosticView: View {
             // 1. Hero Thermal Summary Card
             heroBanner
             
-            // 2. Grid of Diagnostic Cards (Icon + Color + Distinct Shape)
+            // 2. Historical Temperature Bar Chart (Right below Hero Banner)
+            tempHistoryChartSection
+            
+            // 3. Grid of Diagnostic Cards (Icon + Color + Distinct Shape)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(loc("thermal_causes_header"))
@@ -167,6 +171,123 @@ public struct ThermalDiagnosticView: View {
         .liquidGlassCard(cornerRadius: 20, glowColor: service.overallSeverity.color.opacity(0.3))
     }
     
+    private var tempHistoryChartSection: some View {
+        let samples = service.tempHistory
+        let activeSample = hoveredSample ?? samples.last
+        
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                HStack(spacing: 8) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .foregroundColor(Color.liquidCyan)
+                        .font(.system(size: 14, weight: .bold))
+                    Text(loc("thermal_history_title"))
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                }
+                
+                Spacer()
+                
+                if let s = activeSample {
+                    HStack(spacing: 12) {
+                        Text(s.shortTime)
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundColor(Color.textMuted)
+                        
+                        Text(String(format: "%.1f °C", s.tempC))
+                            .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                            .foregroundColor(barColor(for: s.tempC))
+                        
+                        Text(String(format: "%.0f%% CPU", s.cpuNormalizedPercent))
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundColor(Color.liquidAmber)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(Capsule())
+                }
+            }
+            
+            if samples.isEmpty {
+                Text(loc("thermal_history_empty"))
+                    .font(.system(size: 12))
+                    .foregroundColor(Color.textMuted)
+                    .frame(maxWidth: .infinity, minHeight: 110, alignment: .center)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(samples) { sample in
+                            let barCol = barColor(for: sample.tempC)
+                            let isHighlighted = hoveredSample?.id == sample.id || (hoveredSample == nil && sample.id == samples.last?.id)
+                            let normalizedH = max(14.0, min(92.0, ((sample.tempC - 20.0) / 35.0) * 92.0))
+                            
+                            VStack(spacing: 4) {
+                                Text(String(format: "%.1f°", sample.tempC))
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundColor(isHighlighted ? .white : barCol.opacity(0.9))
+                                
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [barCol, barCol.opacity(0.45)],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .frame(width: 24, height: normalizedH)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .strokeBorder(isHighlighted ? Color.white.opacity(0.85) : Color.white.opacity(0.12), lineWidth: isHighlighted ? 1.5 : 0.6)
+                                    )
+                                    .shadow(color: isHighlighted ? barCol.opacity(0.6) : .clear, radius: 5)
+                                
+                                Text(sample.shortTime)
+                                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                                    .foregroundColor(isHighlighted ? Color.liquidCyan : Color.textMuted)
+                            }
+                            .onHover { hovering in
+                                withAnimation(.easeInOut(duration: 0.12)) {
+                                    hoveredSample = hovering ? sample : nil
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.top, 4)
+                    .frame(minHeight: 132, alignment: .bottom)
+                }
+            }
+            
+            // Legend
+            HStack(spacing: 14) {
+                legendDot(color: Color.liquidCyan, label: "< 35°C (\(loc("thermal_sev_optimal")))")
+                legendDot(color: Color(hex: "3A86FF"), label: "35–38°C (\(loc("thermal_sev_moderate")))")
+                legendDot(color: Color.liquidAmber, label: "38–42°C (\(loc("thermal_sev_high")))")
+                legendDot(color: Color.liquidPink, label: "≥ 42°C (\(loc("thermal_sev_critical")))")
+                Spacer()
+            }
+        }
+        .padding(18)
+        .liquidGlassCard(cornerRadius: 18)
+    }
+    
+    private func barColor(for tempC: Double) -> Color {
+        if tempC >= 42.0 { return Color.liquidPink }
+        if tempC >= 38.0 { return Color.liquidAmber }
+        if tempC >= 35.0 { return Color(hex: "3A86FF") }
+        return Color.liquidCyan
+    }
+    
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(Color.textSecondary)
+        }
+    }
+    
     private var topProcessesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -246,13 +367,16 @@ public struct ThermalCauseCardView: View {
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.title)
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(card.subtitle)
                         .font(.system(size: 10.5))
                         .foregroundColor(Color.textMuted)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
                 }
                 
                 Spacer()

@@ -49,6 +49,25 @@ public struct ThermalCauseCard: Identifiable {
     public let severity: ThermalSeverity
 }
 
+public struct ThermalHistorySample: Identifiable, Codable, Equatable {
+    public let id: UUID
+    public let timestamp: Date
+    public let tempC: Double
+    public let batteryTempC: Double
+    public let cpuNormalizedPercent: Double
+    public let severityRaw: String
+    
+    public var severity: ThermalSeverity {
+        ThermalSeverity(rawValue: severityRaw) ?? .optimal
+    }
+    
+    public var shortTime: String {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return f.string(from: timestamp)
+    }
+}
+
 public struct ThermalProcessItem: Identifiable {
     public let id: Int32
     public let name: String
@@ -77,14 +96,35 @@ public class ThermalDiagnosticService: ObservableObject {
     @Published public var systemPowerInW: Double = 0.0
     @Published public var cards: [ThermalCauseCard] = []
     @Published public var topProcesses: [ThermalProcessItem] = []
+    @Published public var tempHistory: [ThermalHistorySample] = []
     
     private let queue = DispatchQueue(label: "com.batteryscope.thermal", qos: .userInitiated)
     private var timer: Timer?
+    private var historyFileURL: URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let dir = appSupport.appendingPathComponent("BatteryScope", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("thermal_history.json")
+    }
     
     private init() {
+        loadHistory()
         runDiagnostic()
         timer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: true) { [weak self] _ in
             self?.runDiagnostic()
+        }
+    }
+    
+    private func loadHistory() {
+        guard let data = try? Data(contentsOf: historyFileURL),
+              let decoded = try? JSONDecoder().decode([ThermalHistorySample].self, from: data) else { return }
+        let cutoff = Date().addingTimeInterval(-12 * 3600)
+        self.tempHistory = decoded.filter { $0.timestamp >= cutoff }.suffix(36)
+    }
+    
+    private func saveHistory(_ samples: [ThermalHistorySample]) {
+        if let data = try? JSONEncoder().encode(samples) {
+            try? data.write(to: historyFileURL, options: .atomic)
         }
     }
     
@@ -120,9 +160,20 @@ public class ThermalDiagnosticService: ObservableObject {
                 osThermal: osThermal
             )
             
-            let totalCpu = processes.prefix(12).reduce(0.0) { $0 + $1.cpuPercent }
-            let maxCardSev: ThermalSeverity = builtCards.reduce(.optimal) { acc, card in
-                self.severityRank(card.severity) > self.severityRank(acc) ? card.severity : acc
+            let coreCount = Double(max(1, ProcessInfo.processInfo.activeProcessorCount))
+            let rawCpuSum = processes.reduce(0.0) { $0 + $1.cpuPercent }
+            let normalizedCpu = min(100.0, rawCpuSum / coreCount)
+            let effectiveTemp = virtTemp > 0 ? virtTemp : battTemp
+            
+            let overallSev: ThermalSeverity
+            if osThermal == .critical || effectiveTemp >= 45.0 {
+                overallSev = .critical
+            } else if osThermal == .serious || effectiveTemp >= 39.0 || normalizedCpu >= 55.0 {
+                overallSev = .high
+            } else if osThermal == .fair || effectiveTemp >= 34.5 || normalizedCpu >= 20.0 {
+                overallSev = .moderate
+            } else {
+                overallSev = .optimal
             }
             
             let thermalStr: String
@@ -136,7 +187,7 @@ public class ThermalDiagnosticService: ObservableObject {
             
             let headline: String
             let summary: String
-            switch maxCardSev {
+            switch overallSev {
             case .critical:
                 headline = loc("thermal_head_critical")
                 summary = loc("thermal_sum_critical")
@@ -151,6 +202,16 @@ public class ThermalDiagnosticService: ObservableObject {
                 summary = loc("thermal_sum_optimal")
             }
             
+            let now = Date()
+            let newSample = ThermalHistorySample(
+                id: UUID(),
+                timestamp: now,
+                tempC: effectiveTemp,
+                batteryTempC: battTemp,
+                cpuNormalizedPercent: normalizedCpu,
+                severityRaw: overallSev.rawValue
+            )
+            
             DispatchQueue.main.async {
                 self.topProcesses = Array(processes.prefix(10))
                 self.batteryTempC = battTemp
@@ -159,14 +220,32 @@ public class ThermalDiagnosticService: ObservableObject {
                 self.swapUsedMB = swapMB
                 self.uptimeDays = upDays
                 self.uptimeHours = upHours
-                self.totalCpuUsage = totalCpu
+                self.totalCpuUsage = normalizedCpu
                 self.thermalStateLabel = thermalStr
-                self.overallSeverity = maxCardSev
+                self.overallSeverity = overallSev
                 self.overallHeadline = headline
                 self.overallSummary = summary
                 self.cards = builtCards
-                self.lastUpdated = Date()
+                self.lastUpdated = now
                 self.isScanning = false
+                
+                var updatedHist = self.tempHistory
+                if let last = updatedHist.last {
+                    if now.timeIntervalSince(last.timestamp) >= 20.0 {
+                        updatedHist.append(newSample)
+                    } else {
+                        updatedHist[updatedHist.count - 1] = newSample
+                    }
+                } else {
+                    updatedHist.append(newSample)
+                }
+                if updatedHist.count > 36 {
+                    updatedHist = Array(updatedHist.suffix(36))
+                }
+                self.tempHistory = updatedHist
+                self.queue.async {
+                    self.saveHistory(updatedHist)
+                }
             }
         }
     }
@@ -372,7 +451,7 @@ public class ThermalDiagnosticService: ObservableObject {
             return l.contains("avconferenced") || l.contains("vtdecoder") || l.contains("screen sharing") || l.contains("windowserver") || l.contains("teamviewer") || l.contains("anydesk") || l.contains("zoom")
         }
         let videoCpu = videoProcs.reduce(0.0) { $0 + $1.cpuPercent }
-        let videoSev: ThermalSeverity = videoCpu >= 45.0 ? .critical : (videoCpu >= 22.0 ? .high : (videoCpu >= 10.0 ? .moderate : .optimal))
+        let videoSev: ThermalSeverity = videoCpu >= 140.0 ? .critical : (videoCpu >= 80.0 ? .high : (videoCpu >= 30.0 ? .moderate : .optimal))
         let topVideoNames = videoProcs.prefix(3).map { $0.name }.joined(separator: ", ")
         result.append(ThermalCauseCard(
             id: "remote_video",
@@ -393,7 +472,7 @@ public class ThermalDiagnosticService: ObservableObject {
             return l.contains("searchpartyd") || l.contains("mds") || l.contains("cloudd") || l.contains("fileproviderd") || l.contains("backupd") || l.contains("photolibraryd") || l.contains("mobileassetd")
         }
         let daemonCpu = daemonProcs.reduce(0.0) { $0 + $1.cpuPercent }
-        let daemonSev: ThermalSeverity = daemonCpu >= 40.0 ? .critical : (daemonCpu >= 15.0 ? .high : (daemonCpu >= 5.0 ? .moderate : .optimal))
+        let daemonSev: ThermalSeverity = daemonCpu >= 100.0 ? .critical : (daemonCpu >= 50.0 ? .high : (daemonCpu >= 15.0 ? .moderate : .optimal))
         let topDaemonNames = daemonProcs.prefix(3).map { "\($0.name) (\(Int($0.cpuPercent))%)" }.joined(separator: ", ")
         result.append(ThermalCauseCard(
             id: "background_daemons",
