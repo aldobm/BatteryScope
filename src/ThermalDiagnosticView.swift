@@ -173,10 +173,10 @@ public struct ThermalDiagnosticView: View {
     }
     
     private var tempHistoryChartSection: some View {
-        let samples = service.tempHistory
+        let samples = Array(service.tempHistory.reversed())
         let activeSample: ThermalHistorySample? = hoveredSample
             ?? samples.first(where: { $0.id == selectedSampleId })
-            ?? samples.last
+            ?? samples.first
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
@@ -289,8 +289,8 @@ public struct ThermalDiagnosticView: View {
                         .frame(minHeight: 136, alignment: .bottom)
                     }
                     .onAppear {
-                        if let lastId = samples.last?.id {
-                            proxy.scrollTo(lastId, anchor: .trailing)
+                        if let firstId = samples.first?.id {
+                            proxy.scrollTo(firstId, anchor: .leading)
                         }
                     }
                 }
