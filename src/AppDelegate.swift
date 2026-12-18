@@ -32,6 +32,9 @@ public class AppDelegate: NSObject, NSApplicationDelegate {
         // Bring app to foreground initially
         NSApp.activate(ignoringOtherApps: true)
         mainWindow?.makeKeyAndOrderFront(nil)
+        
+        // Start background thermal telemetry sampling immediately
+        _ = ThermalDiagnosticService.shared
     }
     
     private func setupStatusBarItem() {

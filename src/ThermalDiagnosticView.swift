@@ -52,6 +52,7 @@ public struct ThermalDiagnosticView: View {
     @ObservedObject var service = ThermalDiagnosticService.shared
     @ObservedObject var locMgr = LocalizationManager.shared
     @State private var hoveredSample: ThermalHistorySample? = nil
+    @State private var selectedSampleId: UUID? = nil
     
     private let columns = [
         GridItem(.flexible(), spacing: 16),
@@ -173,7 +174,9 @@ public struct ThermalDiagnosticView: View {
     
     private var tempHistoryChartSection: some View {
         let samples = service.tempHistory
-        let activeSample = hoveredSample ?? samples.last
+        let activeSample: ThermalHistorySample? = hoveredSample
+            ?? samples.first(where: { $0.id == selectedSampleId })
+            ?? samples.last
         
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
@@ -189,10 +192,14 @@ public struct ThermalDiagnosticView: View {
                 Spacer()
                 
                 if let s = activeSample {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
+                        Image(systemName: s.isCharging ? "bolt.fill" : "battery.100")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(s.isCharging ? Color.liquidAmber : Color.liquidCyan)
+                        
                         Text(s.shortTime)
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundColor(Color.textMuted)
+                            .foregroundColor(.white)
                         
                         Text(String(format: "%.1f °C", s.tempC))
                             .font(.system(size: 12, weight: .heavy, design: .monospaced))
@@ -215,48 +222,102 @@ public struct ThermalDiagnosticView: View {
                     .foregroundColor(Color.textMuted)
                     .frame(maxWidth: .infinity, minHeight: 110, alignment: .center)
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(samples) { sample in
-                            let barCol = barColor(for: sample.tempC)
-                            let isHighlighted = hoveredSample?.id == sample.id || (hoveredSample == nil && sample.id == samples.last?.id)
-                            let normalizedH = max(14.0, min(92.0, ((sample.tempC - 20.0) / 35.0) * 92.0))
-                            
-                            VStack(spacing: 4) {
-                                Text(String(format: "%.1f°", sample.tempC))
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .foregroundColor(isHighlighted ? .white : barCol.opacity(0.9))
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .bottom, spacing: 10) {
+                            ForEach(samples) { sample in
+                                let barCol = barColor(for: sample.tempC)
+                                let isHighlighted = activeSample?.id == sample.id
+                                let normalizedH = max(18.0, min(92.0, ((sample.tempC - 20.0) / 35.0) * 92.0))
                                 
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [barCol, barCol.opacity(0.45)],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                                    .frame(width: 24, height: normalizedH)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                            .strokeBorder(isHighlighted ? Color.white.opacity(0.85) : Color.white.opacity(0.12), lineWidth: isHighlighted ? 1.5 : 0.6)
-                                    )
-                                    .shadow(color: isHighlighted ? barCol.opacity(0.6) : .clear, radius: 5)
-                                
-                                Text(sample.shortTime)
-                                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
-                                    .foregroundColor(isHighlighted ? Color.liquidCyan : Color.textMuted)
-                            }
-                            .onHover { hovering in
-                                withAnimation(.easeInOut(duration: 0.12)) {
-                                    hoveredSample = hovering ? sample : nil
+                                Button(action: {
+                                    withAnimation(.spring(response: 0.2)) {
+                                        selectedSampleId = sample.id
+                                    }
+                                }) {
+                                    VStack(spacing: 4) {
+                                        HStack(spacing: 2) {
+                                            if sample.isCharging {
+                                                Image(systemName: "bolt.fill")
+                                                    .font(.system(size: 7.5, weight: .bold))
+                                                    .foregroundColor(Color.liquidAmber)
+                                            }
+                                            Text(String(format: "%.1f°", sample.tempC))
+                                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                                .foregroundColor(isHighlighted ? .white : barCol.opacity(0.95))
+                                        }
+                                        
+                                        ZStack(alignment: .bottom) {
+                                            // Background full-height track
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .fill(Color.white.opacity(0.05))
+                                                .frame(width: 32, height: 96)
+                                            
+                                            // Colored temperature bar
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [barCol, barCol.opacity(0.45)],
+                                                        startPoint: .top,
+                                                        endPoint: .bottom
+                                                    )
+                                                )
+                                                .frame(width: 32, height: normalizedH)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                        .strokeBorder(isHighlighted ? Color.white.opacity(0.9) : Color.white.opacity(0.14), lineWidth: isHighlighted ? 1.6 : 0.6)
+                                                )
+                                                .shadow(color: isHighlighted ? barCol.opacity(0.65) : .clear, radius: 5)
+                                        }
+                                        
+                                        Text(sample.shortTime)
+                                            .font(.system(size: 9, weight: isHighlighted ? .bold : .medium, design: .monospaced))
+                                            .foregroundColor(isHighlighted ? Color.liquidCyan : Color.textMuted)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .id(sample.id)
+                                .onHover { hovering in
+                                    withAnimation(.easeInOut(duration: 0.12)) {
+                                        hoveredSample = hovering ? sample : nil
+                                    }
                                 }
                             }
                         }
+                        .padding(.horizontal, 6)
+                        .padding(.top, 4)
+                        .frame(minHeight: 136, alignment: .bottom)
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.top, 4)
-                    .frame(minHeight: 132, alignment: .bottom)
+                    .onAppear {
+                        if let lastId = samples.last?.id {
+                            proxy.scrollTo(lastId, anchor: .trailing)
+                        }
+                    }
                 }
+            }
+            
+            // Rich Detail Strip for Selected / Hovered Bar
+            if let s = activeSample {
+                HStack(spacing: 14) {
+                    detailMetric(icon: "thermometer.medium", color: barColor(for: s.tempC), label: loc("thermal_bar_pkg"), value: String(format: "%.1f °C", s.tempC))
+                    Divider().frame(height: 22).background(Color.white.opacity(0.12))
+                    detailMetric(icon: "battery.100", color: Color.liquidCyan, label: loc("thermal_bar_batt"), value: String(format: "%.1f °C", s.batteryTempC))
+                    Divider().frame(height: 22).background(Color.white.opacity(0.12))
+                    detailMetric(icon: "cpu", color: Color.liquidAmber, label: "CPU", value: String(format: "%.0f%%", s.cpuNormalizedPercent))
+                    Divider().frame(height: 22).background(Color.white.opacity(0.12))
+                    detailMetric(icon: s.isCharging ? "bolt.fill" : "flame.fill", color: s.isCharging ? Color.liquidAmber : Color.liquidPink, label: loc("thermal_bar_power"), value: String(format: "%.1f W", s.powerWatts))
+                    Divider().frame(height: 22).background(Color.white.opacity(0.12))
+                    detailMetric(icon: "app.badge.fill", color: Color(hex: "3A86FF"), label: loc("thermal_bar_top"), value: s.topProcessName)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(hex: "0A0414").opacity(0.55))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                )
             }
             
             // Legend
@@ -270,6 +331,23 @@ public struct ThermalDiagnosticView: View {
         }
         .padding(18)
         .liquidGlassCard(cornerRadius: 18)
+    }
+    
+    private func detailMetric(icon: String, color: Color, label: String, value: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundColor(Color.textMuted)
+                Text(value)
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+            }
+        }
     }
     
     private func barColor(for tempC: Double) -> Color {

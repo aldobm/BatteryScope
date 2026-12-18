@@ -55,6 +55,9 @@ public struct ThermalHistorySample: Identifiable, Codable, Equatable {
     public let tempC: Double
     public let batteryTempC: Double
     public let cpuNormalizedPercent: Double
+    public let powerWatts: Double
+    public let topProcessName: String
+    public let isCharging: Bool
     public let severityRaw: String
     
     public var severity: ThermalSeverity {
@@ -116,10 +119,41 @@ public class ThermalDiagnosticService: ObservableObject {
     }
     
     private func loadHistory() {
-        guard let data = try? Data(contentsOf: historyFileURL),
-              let decoded = try? JSONDecoder().decode([ThermalHistorySample].self, from: data) else { return }
-        let cutoff = Date().addingTimeInterval(-12 * 3600)
-        self.tempHistory = decoded.filter { $0.timestamp >= cutoff }.suffix(36)
+        if let data = try? Data(contentsOf: historyFileURL),
+           let decoded = try? JSONDecoder().decode([ThermalHistorySample].self, from: data) {
+            let cutoff = Date().addingTimeInterval(-12 * 3600)
+            self.tempHistory = Array(decoded.filter { $0.timestamp >= cutoff }.suffix(36))
+        }
+        
+        // If we have very few live samples yet, seed recent interval context from BatteryService
+        if self.tempHistory.count < 6 {
+            let blocks = BatteryService.shared.todayHalfHourBlocks.suffix(12)
+            let baseBatt = max(28.0, BatteryService.shared.snapshot.temperature)
+            var seeded: [ThermalHistorySample] = []
+            for block in blocks {
+                let estCpu = block.isSleeping ? 3.0 : min(65.0, max(8.0, block.batteryDrainPercent * 4.5 + (block.isCharging ? 10.0 : 0.0)))
+                let estTemp = block.isSleeping ? (baseBatt - 1.5) : (baseBatt + 2.2 + (estCpu / 25.0))
+                let sev: ThermalSeverity = estTemp >= 42.0 ? .critical : (estTemp >= 38.0 ? .high : (estTemp >= 34.5 ? .moderate : .optimal))
+                let topName = block.topApps.first?.appName ?? (block.isSleeping ? "Standby" : "macOS")
+                seeded.append(ThermalHistorySample(
+                    id: UUID(),
+                    timestamp: block.startTime,
+                    tempC: estTemp,
+                    batteryTempC: block.isSleeping ? baseBatt - 1.5 : baseBatt,
+                    cpuNormalizedPercent: estCpu,
+                    powerWatts: block.totalMWh / 100.0,
+                    topProcessName: topName,
+                    isCharging: block.isCharging,
+                    severityRaw: sev.rawValue
+                ))
+            }
+            if !seeded.isEmpty {
+                let existing = self.tempHistory
+                let lastSeededTime = seeded.last?.timestamp ?? .distantPast
+                let newerLive = existing.filter { $0.timestamp > lastSeededTime }
+                self.tempHistory = Array((seeded + newerLive).suffix(36))
+            }
+        }
     }
     
     private func saveHistory(_ samples: [ThermalHistorySample]) {
@@ -203,12 +237,17 @@ public class ThermalDiagnosticService: ObservableObject {
             }
             
             let now = Date()
+            let topProc = processes.first?.name ?? "macOS"
+            let activeWatts = sysPowerIn > 0 ? sysPowerIn : BatteryService.shared.snapshot.systemPower
             let newSample = ThermalHistorySample(
                 id: UUID(),
                 timestamp: now,
                 tempC: effectiveTemp,
                 batteryTempC: battTemp,
                 cpuNormalizedPercent: normalizedCpu,
+                powerWatts: activeWatts,
+                topProcessName: topProc,
+                isCharging: isCharging,
                 severityRaw: overallSev.rawValue
             )
             
