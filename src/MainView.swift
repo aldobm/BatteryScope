@@ -61,6 +61,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable {
 
 public struct MainView: View {
     @ObservedObject var service = BatteryService.shared
+    @ObservedObject var thermalService = ThermalDiagnosticService.shared
     @ObservedObject var locMgr = LocalizationManager.shared
     @State private var selectedSection: NavigationSection = .smartAnalysis
     @State private var isAnalyzing = false
@@ -385,6 +386,72 @@ public struct MainView: View {
                     if let t = top {
                         withAnimation(.spring(response: 0.3)) { service.selectedAppForDetail = t }
                     }
+                }
+            }
+            
+            // Thermal & System Summary Row (3 Panels)
+            HStack(spacing: 16) {
+                let effectiveTemp = thermalService.virtualTempC > 0 ? thermalService.virtualTempC : service.snapshot.temperature
+                let tempColor = thermalService.overallSeverity.color
+                
+                // Panel 1: Temperature & Thermal State
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "thermometer.sun.fill").foregroundColor(tempColor).font(.system(size: 14))
+                        Text(loc("thermal_card_sensor_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                        Spacer()
+                        Text(thermalService.thermalStateLabel.uppercased())
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .foregroundColor(tempColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(tempColor.opacity(0.16))
+                            .clipShape(Capsule())
+                    }
+                    Text(String(format: "%.1f °C", effectiveTemp))
+                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(tempColor)
+                    Text(String(format: loc("thermal_card_sensor_detail"), thermalService.batteryTempC > 0 ? thermalService.batteryTempC : service.snapshot.temperature, effectiveTemp))
+                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18, glowColor: tempColor.opacity(0.22))
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
+                }
+                
+                // Panel 2: CPU & Heat Process
+                let topHeatProc = thermalService.topProcesses.first
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "cpu").foregroundColor(Color.liquidAmber).font(.system(size: 14))
+                        Text(loc("thermal_top_procs_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                    }
+                    Text(String(format: "%.0f%% CPU", thermalService.totalCpuUsage))
+                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidAmber)
+                    Text(topHeatProc != nil ? "\(topHeatProc!.name) (\(String(format: "%.0f%%", topHeatProc!.cpuPercent)))" : thermalService.overallHeadline)
+                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
+                }
+                
+                // Panel 3: RAM Swap & Uptime
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "memorychip.fill").foregroundColor(Color(hex: "3A86FF")).font(.system(size: 14))
+                        Text(loc("thermal_card_ram_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                    }
+                    Text(thermalService.swapUsedMB >= 1024 ? String(format: "%.1f GB Swap", thermalService.swapUsedMB / 1024.0) : String(format: "%.0f MB Swap", thermalService.swapUsedMB))
+                        .font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundColor(Color(hex: "3A86FF"))
+                    Text("Uptime: \(thermalService.uptimeDays)d \(thermalService.uptimeHours)h • \(thermalService.overallSeverity.badgeLabel)")
+                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
                 }
             }
             
@@ -909,6 +976,7 @@ public struct MainView: View {
     private func runSmartAnalysis() {
         isAnalyzing = true
         service.refreshAll()
+        thermalService.runDiagnostic()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { isAnalyzing = false }
     }
 }
