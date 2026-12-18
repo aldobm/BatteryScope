@@ -334,7 +334,7 @@ public struct MainView: View {
     
     // MARK: - Tab 1: Análisis Inteligente
     private var smartAnalysisView: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 12) {
             LiquidBatteryHeroView(
                 percent: service.snapshot.chargePercent,
                 isCharging: service.snapshot.isCharging,
@@ -342,45 +342,47 @@ public struct MainView: View {
                 healthPercent: service.snapshot.maxCapacityPercent,
                 condition: service.snapshot.condition
             )
-            .padding(.top, 8)
+            .scaleEffect(0.86)
+            .frame(height: 190)
             
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
+            // Row 1: Battery & Power Summary
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "bolt.fill").foregroundColor(Color.liquidCyan).font(.system(size: 14))
-                        Text(loc("live_consumption")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white)
+                        Image(systemName: "bolt.fill").foregroundColor(Color.liquidCyan).font(.system(size: 13))
+                        Text(loc("live_consumption")).font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     }
                     Text(String(format: "%.1f W", service.snapshot.systemPower > 0 ? service.snapshot.systemPower : service.snapshot.adapterPower))
-                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidCyan)
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidCyan)
                     Text(String(format: loc("voltage_and_current"), String(format: "%.2f V", service.snapshot.voltage), String(format: "%.2f A", abs(service.snapshot.amperage))))
-                        .font(.system(size: 11)).foregroundColor(Color.textSecondary)
+                        .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16)
                 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "heart.fill").foregroundColor(Color.liquidEmerald).font(.system(size: 14))
-                        Text(loc("battery_health")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white)
+                        Image(systemName: "heart.fill").foregroundColor(Color.liquidEmerald).font(.system(size: 13))
+                        Text(loc("battery_health")).font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     }
                     Text("\(service.snapshot.maxCapacityPercent)%")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidEmerald)
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidEmerald)
                     Text(String(format: loc("cycles_and_condition"), service.snapshot.cycleCount, service.snapshot.condition))
-                        .font(.system(size: 11)).foregroundColor(Color.textSecondary)
+                        .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16)
                 
                 let top = service.topApps.first
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "flame.fill").foregroundColor(Color.liquidPink).font(.system(size: 14))
-                        Text(loc("top_drain")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white)
+                        Image(systemName: "flame.fill").foregroundColor(Color.liquidPink).font(.system(size: 13))
+                        Text(loc("top_drain")).font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     }
                     Text(top?.appName ?? loc("low_consumption"))
-                        .font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                        .font(.system(size: 17, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     Text(top != nil ? String(format: "%.2f W • %@", top!.instantWatts, top!.explanation.friendlyTitle) : loc("no_hogs"))
-                        .font(.system(size: 11)).foregroundColor(Color.liquidPink).lineLimit(1)
+                        .font(.system(size: 10.5)).foregroundColor(Color.liquidPink).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if let t = top {
@@ -389,19 +391,20 @@ public struct MainView: View {
                 }
             }
             
-            // Thermal & System Summary Row (3 Panels)
-            HStack(spacing: 16) {
+            // Row 2: Thermal & System Summary (3 Compact Panels)
+            HStack(spacing: 12) {
                 let effectiveTemp = thermalService.virtualTempC > 0 ? thermalService.virtualTempC : service.snapshot.temperature
+                let battT = thermalService.batteryTempC > 0 ? thermalService.batteryTempC : service.snapshot.temperature
                 let tempColor = thermalService.overallSeverity.color
                 
                 // Panel 1: Temperature & Thermal State
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "thermometer.sun.fill").foregroundColor(tempColor).font(.system(size: 14))
-                        Text(loc("thermal_card_sensor_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                        Image(systemName: "thermometer.sun.fill").foregroundColor(tempColor).font(.system(size: 13))
+                        Text(loc("thermal_bar_pkg")).font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                         Spacer()
                         Text(thermalService.thermalStateLabel.uppercased())
-                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .font(.system(size: 8.5, weight: .black, design: .monospaced))
                             .foregroundColor(tempColor)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -409,11 +412,11 @@ public struct MainView: View {
                             .clipShape(Capsule())
                     }
                     Text(String(format: "%.1f °C", effectiveTemp))
-                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(tempColor)
-                    Text(String(format: loc("thermal_card_sensor_detail"), thermalService.batteryTempC > 0 ? thermalService.batteryTempC : service.snapshot.temperature, effectiveTemp))
-                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(tempColor)
+                    Text("\(loc("thermal_bar_batt")): \(String(format: "%.1f °C", battT)) • \(thermalService.overallSeverity.badgeLabel)")
+                        .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18, glowColor: tempColor.opacity(0.22))
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16, glowColor: tempColor.opacity(0.22))
                 .contentShape(Rectangle())
                 .onTapGesture {
                     withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
@@ -421,41 +424,44 @@ public struct MainView: View {
                 
                 // Panel 2: CPU & Heat Process
                 let topHeatProc = thermalService.topProcesses.first
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "cpu").foregroundColor(Color.liquidAmber).font(.system(size: 14))
-                        Text(loc("thermal_top_procs_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                        Image(systemName: "cpu").foregroundColor(Color.liquidAmber).font(.system(size: 13))
+                        Text(loc("thermal_bar_top")).font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     }
                     Text(String(format: "%.0f%% CPU", thermalService.totalCpuUsage))
-                        .font(.system(size: 24, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidAmber)
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(Color.liquidAmber)
                     Text(topHeatProc != nil ? "\(topHeatProc!.name) (\(String(format: "%.0f%%", topHeatProc!.cpuPercent)))" : thermalService.overallHeadline)
-                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                        .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
                 }
                 
                 // Panel 3: RAM Swap & Uptime
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Image(systemName: "memorychip.fill").foregroundColor(Color(hex: "3A86FF")).font(.system(size: 14))
-                        Text(loc("thermal_card_ram_title")).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
+                        Image(systemName: "memorychip.fill").foregroundColor(Color(hex: "3A86FF")).font(.system(size: 13))
+                        Text("RAM & Uptime").font(.system(size: 11.5, weight: .bold, design: .rounded)).foregroundColor(.white).lineLimit(1)
                     }
                     Text(thermalService.swapUsedMB >= 1024 ? String(format: "%.1f GB Swap", thermalService.swapUsedMB / 1024.0) : String(format: "%.0f MB Swap", thermalService.swapUsedMB))
-                        .font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundColor(Color(hex: "3A86FF"))
+                        .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(Color(hex: "3A86FF"))
                     Text("Uptime: \(thermalService.uptimeDays)d \(thermalService.uptimeHours)h • \(thermalService.overallSeverity.badgeLabel)")
-                        .font(.system(size: 11)).foregroundColor(Color.textSecondary).lineLimit(1)
+                        .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 18)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
                 }
             }
             
-            LiquidActionButton(isScanning: isAnalyzing) { runSmartAnalysis() }.padding(.top, 6)
+            LiquidActionButton(isScanning: isAnalyzing) { runSmartAnalysis() }
+                .scaleEffect(0.88)
+                .frame(height: 76)
+                .padding(.top, 2)
         }
     }
     
