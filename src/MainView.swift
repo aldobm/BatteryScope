@@ -4,6 +4,7 @@ import AppKit
 public enum NavigationSection: String, CaseIterable, Identifiable {
     case smartAnalysis = "smart_analysis"
     case thermalDiagnostic = "thermal_diagnostic"
+    case speedTest = "speed_test"
     case energyHogs = "energy_hogs"
     case todayConsumption = "today_consumption"
     case timeline = "timeline"
@@ -20,6 +21,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable {
         switch self {
         case .smartAnalysis: return loc("nav_smart_analysis")
         case .thermalDiagnostic: return loc("nav_thermal_diagnostic")
+        case .speedTest: return loc("nav_speed_test")
         case .energyHogs: return loc("nav_energy_hogs")
         case .todayConsumption: return loc("nav_today_consumption")
         case .timeline: return loc("nav_timeline")
@@ -36,6 +38,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable {
         switch self {
         case .smartAnalysis: return "sparkles"
         case .thermalDiagnostic: return "thermometer.sun.fill"
+        case .speedTest: return "speedometer"
         case .energyHogs: return "flame.fill"
         case .todayConsumption: return "chart.bar.fill"
         case .timeline: return "chart.xyaxis.line"
@@ -50,7 +53,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable {
     
     public var category: String {
         switch self {
-        case .smartAnalysis, .thermalDiagnostic: return loc("cat_diagnostics")
+        case .smartAnalysis, .thermalDiagnostic, .speedTest: return loc("cat_diagnostics")
         case .energyHogs, .todayConsumption, .timeline: return loc("cat_consumption")
         case .healthAndCells, .charger, .hardwareBreakdown: return loc("cat_hardware")
         case .startupApps, .optimization: return loc("cat_maintenance")
@@ -274,6 +277,8 @@ public struct MainView: View {
                                 smartAnalysisView
                             case .thermalDiagnostic:
                                 ThermalDiagnosticView()
+                            case .speedTest:
+                                SpeedTestView()
                             case .energyHogs:
                                 energyHogsView
                             case .todayConsumption:

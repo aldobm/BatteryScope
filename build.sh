@@ -70,6 +70,8 @@ swiftc \
   "$DIR/src/HardwareBreakdownView.swift" \
   "$DIR/src/ThermalDiagnosticService.swift" \
   "$DIR/src/ThermalDiagnosticView.swift" \
+  "$DIR/src/SpeedTestService.swift" \
+  "$DIR/src/SpeedTestView.swift" \
   "$DIR/src/ChargerView.swift" \
   "$DIR/src/SettingsView.swift" \
   "$DIR/src/MainView.swift" \
