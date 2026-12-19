@@ -255,7 +255,7 @@ public struct LiquidThermalHeroView: View {
                     Image(systemName: tempC >= 38.0 ? "flame.fill" : "thermometer.medium")
                         .foregroundColor(primaryColor)
                         .font(.system(size: 10, weight: .bold))
-                    Text(stateLabel.uppercased())
+                    Text(loc("thermal_gauge_label"))
                         .font(.system(size: 10, weight: .black, design: .rounded))
                         .foregroundColor(primaryColor)
                 }
