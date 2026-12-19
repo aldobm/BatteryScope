@@ -427,9 +427,9 @@ public struct MainView: View {
                             .background(tempColor.opacity(0.16))
                             .clipShape(Capsule())
                     }
-                    Text(String(format: "%.1f °C", effectiveTemp))
+                    Text(formatTemp(effectiveTemp))
                         .font(.system(size: 20, weight: .heavy, design: .rounded)).foregroundColor(tempColor)
-                    Text("\(loc("thermal_bar_batt")): \(String(format: "%.1f °C", battT)) • \(thermalService.overallSeverity.badgeLabel)")
+                    Text("\(loc("thermal_bar_batt")): \(formatTemp(battT)) • \(thermalService.overallSeverity.badgeLabel)")
                         .font(.system(size: 10.5)).foregroundColor(Color.textSecondary).lineLimit(1)
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading).liquidGlassCard(cornerRadius: 16, glowColor: tempColor.opacity(0.22))
@@ -614,7 +614,7 @@ public struct MainView: View {
                         Image(systemName: "thermometer.medium").foregroundColor(Color.liquidAmber).font(.system(size: 17))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(loc("temperature")).font(.system(size: 10)).foregroundColor(Color.textSecondary)
-                            Text(String(format: "%.1f °C", service.snapshot.temperature > 0 ? service.snapshot.temperature : 30.6))
+                            Text(formatTemp(service.snapshot.temperature > 0 ? service.snapshot.temperature : 30.6))
                                 .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(.white)
                         }
                     }

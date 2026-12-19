@@ -678,7 +678,7 @@ public struct ChargerView: View {
                 // 3. Temperatura
                 metricDetailCard(
                     title: loc("temperature"),
-                    value: String(format: "%.1f °C", temp),
+                    value: formatTemp(temp),
                     subtitle: loc("temp_optimal_range"),
                     color: Color.liquidCyan
                 )

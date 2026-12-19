@@ -104,6 +104,7 @@ public class ThermalDiagnosticService: ObservableObject {
     private let queue = DispatchQueue(label: "com.batteryscope.thermal", qos: .userInitiated)
     private var timer: Timer?
     private var blocksCancellable: AnyCancellable?
+    private var settingsCancellable: AnyCancellable?
     private var historyFileURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let dir = appSupport.appendingPathComponent("BatteryScope", isDirectory: true)
@@ -119,6 +120,15 @@ public class ThermalDiagnosticService: ObservableObject {
                 guard let self = self, !blocks.isEmpty else { return }
                 self.seedFromBatteryBlocksIfNeeded(blocks: blocks)
             }
+        settingsCancellable = Publishers.CombineLatest(
+            LocalizationManager.shared.$temperatureUnit,
+            LocalizationManager.shared.$currentLanguage
+        )
+        .dropFirst()
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _, _ in
+            self?.runDiagnostic()
+        }
         runDiagnostic()
         timer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: true) { [weak self] _ in
             self?.runDiagnostic()
@@ -487,8 +497,8 @@ public class ThermalDiagnosticService: ObservableObject {
             id: "thermal_sensor",
             title: loc("thermal_card_sensor_title"),
             subtitle: loc("thermal_card_sensor_sub"),
-            metricValue: String(format: "%.1f °C", virtTemp > 0 ? virtTemp : battTemp),
-            detailText: String(format: loc("thermal_card_sensor_detail"), battTemp, virtTemp),
+            metricValue: formatTemp(virtTemp > 0 ? virtTemp : battTemp),
+            detailText: String(format: loc("thermal_card_sensor_detail"), formatTemp(battTemp), formatTemp(virtTemp)),
             recommendation: sensorSev == .optimal ? loc("thermal_card_sensor_rec_ok") : loc("thermal_card_sensor_rec_hot"),
             icon: "thermometer.sun.fill",
             colorHex: sensorSev == .critical ? "FF3B80" : (sensorSev == .high ? "FFB703" : "00F5D4"),

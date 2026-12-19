@@ -164,6 +164,7 @@ public struct LiquidThermalHeroView: View {
     public let stateLabel: String
     public let severityColor: Color
     
+    @ObservedObject private var locMgr = LocalizationManager.shared
     @State private var isAnimating = false
     
     public init(tempC: Double, cpuPercent: Double, stateLabel: String, severityColor: Color) {
@@ -265,10 +266,10 @@ public struct LiquidThermalHeroView: View {
                 .clipShape(Capsule())
                 
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
-                    Text(String(format: "%.1f", tempC))
+                    Text(formatTempValue(tempC))
                         .font(.system(size: 46, weight: .heavy, design: .rounded))
                         .foregroundColor(.white)
-                    Text("°C")
+                    Text(tempUnitSymbol())
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundColor(Color.textSecondary)
                 }

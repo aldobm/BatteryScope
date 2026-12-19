@@ -131,7 +131,7 @@ public struct ThermalDiagnosticView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 
                 HStack(spacing: 18) {
-                    Label(String(format: "%.1f °C", service.virtualTempC > 0 ? service.virtualTempC : service.batteryTempC), systemImage: "thermometer.medium")
+                    Label(formatTemp(service.virtualTempC > 0 ? service.virtualTempC : service.batteryTempC), systemImage: "thermometer.medium")
                         .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                         .foregroundColor(Color.liquidCyan)
                     
@@ -184,7 +184,7 @@ public struct ThermalDiagnosticView: View {
                     Image(systemName: "chart.bar.xaxis")
                         .foregroundColor(Color.liquidCyan)
                         .font(.system(size: 14, weight: .bold))
-                    Text(loc("thermal_history_title"))
+                    Text("\(loc("thermal_history_title")) (\(tempUnitSymbol()))")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                 }
@@ -201,7 +201,7 @@ public struct ThermalDiagnosticView: View {
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
                             .foregroundColor(.white)
                         
-                        Text(String(format: "%.1f °C", s.tempC))
+                        Text(formatTemp(s.tempC))
                             .font(.system(size: 12, weight: .heavy, design: .monospaced))
                             .foregroundColor(barColor(for: s.tempC))
                         
@@ -242,7 +242,7 @@ public struct ThermalDiagnosticView: View {
                                                     .font(.system(size: 7.5, weight: .bold))
                                                     .foregroundColor(Color.liquidAmber)
                                             }
-                                            Text(String(format: "%.1f°", sample.tempC))
+                                            Text(formatTempShort(sample.tempC))
                                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                                 .foregroundColor(isHighlighted ? .white : barCol.opacity(0.95))
                                         }
@@ -299,9 +299,9 @@ public struct ThermalDiagnosticView: View {
             // Rich Detail Strip for Selected / Hovered Bar
             if let s = activeSample {
                 HStack(spacing: 14) {
-                    detailMetric(icon: "thermometer.medium", color: barColor(for: s.tempC), label: loc("thermal_bar_pkg"), value: String(format: "%.1f °C", s.tempC))
+                    detailMetric(icon: "thermometer.medium", color: barColor(for: s.tempC), label: loc("thermal_bar_pkg"), value: formatTemp(s.tempC))
                     Divider().frame(height: 22).background(Color.white.opacity(0.12))
-                    detailMetric(icon: "battery.100", color: Color.liquidCyan, label: loc("thermal_bar_batt"), value: String(format: "%.1f °C", s.batteryTempC))
+                    detailMetric(icon: "battery.100", color: Color.liquidCyan, label: loc("thermal_bar_batt"), value: formatTemp(s.batteryTempC))
                     Divider().frame(height: 22).background(Color.white.opacity(0.12))
                     detailMetric(icon: "cpu", color: Color.liquidAmber, label: "CPU", value: String(format: "%.0f%%", s.cpuNormalizedPercent))
                     Divider().frame(height: 22).background(Color.white.opacity(0.12))
@@ -322,10 +322,10 @@ public struct ThermalDiagnosticView: View {
             
             // Legend
             HStack(spacing: 14) {
-                legendDot(color: Color.liquidCyan, label: "< 35°C (\(loc("thermal_sev_optimal")))")
-                legendDot(color: Color(hex: "3A86FF"), label: "35–38°C (\(loc("thermal_sev_moderate")))")
-                legendDot(color: Color.liquidAmber, label: "38–42°C (\(loc("thermal_sev_high")))")
-                legendDot(color: Color.liquidPink, label: "≥ 42°C (\(loc("thermal_sev_critical")))")
+                legendDot(color: Color.liquidCyan, label: "< \(formatTemp(35, decimals: 0)) (\(loc("thermal_sev_optimal")))")
+                legendDot(color: Color(hex: "3A86FF"), label: "\(formatTempValue(35, decimals: 0))–\(formatTemp(38, decimals: 0)) (\(loc("thermal_sev_moderate")))")
+                legendDot(color: Color.liquidAmber, label: "\(formatTempValue(38, decimals: 0))–\(formatTemp(42, decimals: 0)) (\(loc("thermal_sev_high")))")
+                legendDot(color: Color.liquidPink, label: "≥ \(formatTemp(42, decimals: 0)) (\(loc("thermal_sev_critical")))")
                 Spacer()
             }
         }

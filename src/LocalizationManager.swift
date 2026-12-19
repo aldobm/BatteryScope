@@ -43,16 +43,71 @@ public enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Supported Temperature Units
+
+public enum TemperatureUnit: String, CaseIterable, Identifiable {
+    case celsius = "C"
+    case fahrenheit = "F"
+    
+    public var id: String { rawValue }
+    
+    public var symbol: String {
+        switch self {
+        case .celsius: return "°C"
+        case .fahrenheit: return "°F"
+        }
+    }
+    
+    public var displayName: String {
+        switch self {
+        case .celsius: return loc("settings_temp_celsius")
+        case .fahrenheit: return loc("settings_temp_fahrenheit")
+        }
+    }
+}
+
+// MARK: - Global Temperature Formatting Helpers
+
+public func convertTemp(_ celsius: Double) -> Double {
+    switch LocalizationManager.shared.temperatureUnit {
+    case .celsius: return celsius
+    case .fahrenheit: return (celsius * 9.0 / 5.0) + 32.0
+    }
+}
+
+public func tempUnitSymbol() -> String {
+    LocalizationManager.shared.temperatureUnit.symbol
+}
+
+public func formatTempValue(_ celsius: Double, decimals: Int = 1) -> String {
+    String(format: "%.\(decimals)f", convertTemp(celsius))
+}
+
+public func formatTemp(_ celsius: Double, decimals: Int = 1) -> String {
+    String(format: "%.\(decimals)f %@", convertTemp(celsius), tempUnitSymbol())
+}
+
+public func formatTempShort(_ celsius: Double, decimals: Int = 1) -> String {
+    String(format: "%.\(decimals)f°", convertTemp(celsius))
+}
+
 // MARK: - Localization Manager (Persistent & Reactive)
 
 public final class LocalizationManager: ObservableObject {
     public static let shared = LocalizationManager()
     
     private let userDefaultsKey = "battery_scope_language"
+    private let tempUnitDefaultsKey = "battery_scope_temp_unit"
     
     @Published public var currentLanguage: AppLanguage {
         didSet {
             UserDefaults.standard.set(currentLanguage.rawValue, forKey: userDefaultsKey)
+        }
+    }
+    
+    @Published public var temperatureUnit: TemperatureUnit {
+        didSet {
+            UserDefaults.standard.set(temperatureUnit.rawValue, forKey: tempUnitDefaultsKey)
         }
     }
     
@@ -64,11 +119,24 @@ public final class LocalizationManager: ObservableObject {
         } else {
             self.currentLanguage = .english
         }
+        
+        if let savedTemp = UserDefaults.standard.string(forKey: tempUnitDefaultsKey),
+           let unit = TemperatureUnit(rawValue: savedTemp) {
+            self.temperatureUnit = unit
+        } else {
+            self.temperatureUnit = .celsius
+        }
     }
     
     public func setLanguage(_ lang: AppLanguage) {
         withAnimation(.easeInOut(duration: 0.2)) {
             self.currentLanguage = lang
+        }
+    }
+    
+    public func setTemperatureUnit(_ unit: TemperatureUnit) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            self.temperatureUnit = unit
         }
     }
     
@@ -130,7 +198,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Heat & Fan Cause Cards",
             "thermal_causes_sub": "Live hardware, daemon, and system pressure breakdown",
             "thermal_rescan_btn": "Analyze Now",
-            "thermal_history_title": "Temperature History (°C)",
+            "thermal_history_title": "Temperature History",
             "thermal_history_empty": "Recording thermal samples...",
             "thermal_bar_pkg": "Package",
             "thermal_bar_batt": "Battery",
@@ -145,7 +213,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "On Battery",
             "thermal_card_sensor_title": "Thermal Sensor & Fans",
             "thermal_card_sensor_sub": "Hardware & battery temperature",
-            "thermal_card_sensor_detail": "Battery: %.1f °C • Package Virtual Temp: %.1f °C",
+            "thermal_card_sensor_detail": "Battery: %@ • Package Virtual Temp: %@",
             "thermal_card_sensor_rec_ok": "Thermal sensors are cool. No throttling or excessive fan noise.",
             "thermal_card_sensor_rec_hot": "Ensure vents are clear on a flat surface and close heavy apps.",
             "thermal_card_video_title": "Remote & Video Streams",
@@ -348,6 +416,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Fast Rate",
             "status_estimated": "Estimated",
             "temp_optimal_range": "Optimal Range",
+            "settings_temp_section": "Temperature Unit",
+            "settings_temp_desc": "Choose between Celsius (°C) and Fahrenheit (°F) across all dashboards.",
+            "settings_temp_celsius": "Celsius (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Maximum Health",
             "cycles_subtitle": "%d cycles",
             "cell_unit_label": "Cell %d",
@@ -455,7 +527,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Fichas de Diagnóstico Térmico",
             "thermal_causes_sub": "Análisis en vivo de hardware, procesos y presión del sistema",
             "thermal_rescan_btn": "Analizar Ahora",
-            "thermal_history_title": "Historial de Temperatura (°C)",
+            "thermal_history_title": "Historial de Temperatura",
             "thermal_history_empty": "Registrando muestras térmicas...",
             "thermal_bar_pkg": "Paquete",
             "thermal_bar_batt": "Batería",
@@ -470,7 +542,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "Con Batería",
             "thermal_card_sensor_title": "Sensor Térmico y Ventilación",
             "thermal_card_sensor_sub": "Temperatura de batería y chasis",
-            "thermal_card_sensor_detail": "Batería: %.1f °C • Temp. Virtual Paquete: %.1f °C",
+            "thermal_card_sensor_detail": "Batería: %@ • Temp. Virtual Paquete: %@",
             "thermal_card_sensor_rec_ok": "Los sensores están frescos. Sin estrangulamiento térmico.",
             "thermal_card_sensor_rec_hot": "Usa el Mac en superficie plana sin tapar salidas de aire.",
             "thermal_card_video_title": "Video y Sesiones Remotas",
@@ -673,6 +745,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Tasa Rápida",
             "status_estimated": "Estimado",
             "temp_optimal_range": "Rango Óptimo",
+            "settings_temp_section": "Unidad de Temperatura",
+            "settings_temp_desc": "Elige entre grados Centígrados (°C) y Fahrenheit (°F) en todas las pantallas.",
+            "settings_temp_celsius": "Centígrados (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Salud Máxima",
             "cycles_subtitle": "%d ciclos",
             "cell_unit_label": "Celda %d",
@@ -775,7 +851,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Fiches de Diagnostic Thermique",
             "thermal_causes_sub": "Analyse en direct du matériel et des processus",
             "thermal_rescan_btn": "Analyser",
-            "thermal_history_title": "Historique de Température (°C)",
+            "thermal_history_title": "Historique de Température",
             "thermal_history_empty": "Enregistrement des mesures...",
             "thermal_bar_pkg": "Boîtier",
             "thermal_bar_batt": "Batterie",
@@ -790,7 +866,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "Sur Batterie",
             "thermal_card_sensor_title": "Capteur Thermique",
             "thermal_card_sensor_sub": "Température batterie & châssis",
-            "thermal_card_sensor_detail": "Batterie : %.1f °C • Virtuelle : %.1f °C",
+            "thermal_card_sensor_detail": "Batterie : %@ • Virtuelle : %@",
             "thermal_card_sensor_rec_ok": "Capteurs frais. Aucun bridage thermique.",
             "thermal_card_sensor_rec_hot": "Placez le Mac sur une surface plane et fermez les apps lourdes.",
             "thermal_card_video_title": "Vidéo & Sessions à Distance",
@@ -981,6 +1057,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Débit Rapide",
             "status_estimated": "Estimé",
             "temp_optimal_range": "Plage Optimale",
+            "settings_temp_section": "Unité de Température",
+            "settings_temp_desc": "Choisissez entre Celsius (°C) et Fahrenheit (°F) sur tous les écrans.",
+            "settings_temp_celsius": "Celsius (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Santé Maximale",
             "cycles_subtitle": "%d cycles",
             "cell_unit_label": "Cellule %d",
@@ -1073,7 +1153,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Hitze- & Lüfter-Diagnosekarten",
             "thermal_causes_sub": "Live-Analyse von Hardware, Daemons und Systemlast",
             "thermal_rescan_btn": "Jetzt Analysieren",
-            "thermal_history_title": "Temperaturverlauf (°C)",
+            "thermal_history_title": "Temperaturverlauf",
             "thermal_history_empty": "Temperaturwerte werden erfasst...",
             "thermal_bar_pkg": "Gehäuse",
             "thermal_bar_batt": "Akku",
@@ -1088,7 +1168,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "Akkubetrieb",
             "thermal_card_sensor_title": "Thermosensor & Lüfter",
             "thermal_card_sensor_sub": "Akku- & Gehäusetemperatur",
-            "thermal_card_sensor_detail": "Akku: %.1f °C • Virtuell: %.1f °C",
+            "thermal_card_sensor_detail": "Akku: %@ • Virtuell: %@",
             "thermal_card_sensor_rec_ok": "Sensoren kühl. Keine thermische Drosselung.",
             "thermal_card_sensor_rec_hot": "Lüftungsschlitze freihalten und schwere Apps schließen.",
             "thermal_card_video_title": "Remote & Videostreams",
@@ -1279,6 +1359,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Schnellrate",
             "status_estimated": "Geschätzt",
             "temp_optimal_range": "Optimaler Bereich",
+            "settings_temp_section": "Temperatureinheit",
+            "settings_temp_desc": "Wählen Sie zwischen Celsius (°C) und Fahrenheit (°F) in allen Ansichten.",
+            "settings_temp_celsius": "Celsius (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Maximale Gesundheit",
             "cycles_subtitle": "%d Zyklen",
             "cell_unit_label": "Zelle %d",
@@ -1371,7 +1455,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Fichas de Diagnóstico Térmico",
             "thermal_causes_sub": "Análise ao vivo de hardware, daemons e pressão do sistema",
             "thermal_rescan_btn": "Analisar Agora",
-            "thermal_history_title": "Histórico de Temperatura (°C)",
+            "thermal_history_title": "Histórico de Temperatura",
             "thermal_history_empty": "Registrando amostras térmicas...",
             "thermal_bar_pkg": "Pacote",
             "thermal_bar_batt": "Bateria",
@@ -1386,7 +1470,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "Na Bateria",
             "thermal_card_sensor_title": "Sensor Térmico e Ventoinha",
             "thermal_card_sensor_sub": "Temperatura da bateria e chassi",
-            "thermal_card_sensor_detail": "Bateria: %.1f °C • Temp. Virtual: %.1f °C",
+            "thermal_card_sensor_detail": "Bateria: %@ • Temp. Virtual: %@",
             "thermal_card_sensor_rec_ok": "Sensores frios. Sem estrangulamento térmico.",
             "thermal_card_sensor_rec_hot": "Mantenha saídas de ar livres e feche apps pesados.",
             "thermal_card_video_title": "Vídeo e Sessões Remotas",
@@ -1562,6 +1646,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Taxa Rápida",
             "status_estimated": "Estimado",
             "temp_optimal_range": "Faixa Ideal",
+            "settings_temp_section": "Unidade de Temperatura",
+            "settings_temp_desc": "Escolha entre Celsius (°C) e Fahrenheit (°F) em todas as telas.",
+            "settings_temp_celsius": "Celsius (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Saúde Máxima",
             "cycles_subtitle": "%d ciclos",
             "cell_unit_label": "Célula %d",
@@ -1654,7 +1742,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "Schede di Diagnosi Termica",
             "thermal_causes_sub": "Analisi live di hardware, daemon e pressione di sistema",
             "thermal_rescan_btn": "Analizza Ora",
-            "thermal_history_title": "Cronologia Temperatura (°C)",
+            "thermal_history_title": "Cronologia Temperatura",
             "thermal_history_empty": "Registrazione campioni termici...",
             "thermal_bar_pkg": "Pacchetto",
             "thermal_bar_batt": "Batteria",
@@ -1669,7 +1757,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "A Batteria",
             "thermal_card_sensor_title": "Sensore Termico e Ventole",
             "thermal_card_sensor_sub": "Temperatura batteria e scocca",
-            "thermal_card_sensor_detail": "Batteria: %.1f °C • Virtuale: %.1f °C",
+            "thermal_card_sensor_detail": "Batteria: %@ • Virtuale: %@",
             "thermal_card_sensor_rec_ok": "Sensori freschi. Nessun throttling termico.",
             "thermal_card_sensor_rec_hot": "Tieni libere le prese d'aria e chiudi le app pesanti.",
             "thermal_card_video_title": "Video e Sessioni Remote",
@@ -1845,6 +1933,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "Carica Rapida",
             "status_estimated": "Stimato",
             "temp_optimal_range": "Intervallo Ottimale",
+            "settings_temp_section": "Unità di Temperatura",
+            "settings_temp_desc": "Scegli tra Celsius (°C) e Fahrenheit (°F) in tutte le schermate.",
+            "settings_temp_celsius": "Celsius (°C)",
+            "settings_temp_fahrenheit": "Fahrenheit (°F)",
             "max_health_label": "Salute Massima",
             "cycles_subtitle": "%d cicli",
             "cell_unit_label": "Cella %d",
@@ -1937,7 +2029,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_causes_header": "発熱・ファン原因カード",
             "thermal_causes_sub": "ハードウェア・デーモン・システム負荷のリアルタイム分析",
             "thermal_rescan_btn": "今すぐ分析",
-            "thermal_history_title": "温度履歴 (°C)",
+            "thermal_history_title": "温度履歴",
             "thermal_history_empty": "温度サンプルを記録中...",
             "thermal_bar_pkg": "パッケージ",
             "thermal_bar_batt": "バッテリー",
@@ -1952,7 +2044,7 @@ public final class LocalizationManager: ObservableObject {
             "thermal_on_battery": "バッテリー駆動",
             "thermal_card_sensor_title": "温度センサー・ファン",
             "thermal_card_sensor_sub": "バッテリー・筐体温度",
-            "thermal_card_sensor_detail": "バッテリー: %.1f °C • 仮想温度: %.1f °C",
+            "thermal_card_sensor_detail": "バッテリー: %@ • 仮想温度: %@",
             "thermal_card_sensor_rec_ok": "温度は正常です。サーマルスロットリングはありません。",
             "thermal_card_sensor_rec_hot": "平らな場所に置き、負荷の高いアプリを閉じてください。",
             "thermal_card_video_title": "リモート・ビデオ処理",
@@ -2128,6 +2220,10 @@ public final class LocalizationManager: ObservableObject {
             "rate_fast": "高速レート",
             "status_estimated": "推定",
             "temp_optimal_range": "適正範囲",
+            "settings_temp_section": "温度単位",
+            "settings_temp_desc": "すべての画面で摂氏 (°C) または華氏 (°F) を切り替えます。",
+            "settings_temp_celsius": "摂氏 (°C)",
+            "settings_temp_fahrenheit": "華氏 (°F)",
             "max_health_label": "最大容量",
             "cycles_subtitle": "%d サイクル",
             "cell_unit_label": "セル %d",

@@ -230,6 +230,49 @@ public struct SettingsView: View {
                 }
                 
                 VStack(spacing: 12) {
+                    // Option Row: Temperature Unit (°C / °F)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(loc("settings_temp_section"))
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white)
+                            Text(loc("settings_temp_desc"))
+                                .font(.system(size: 11))
+                                .foregroundColor(Color.textSecondary)
+                        }
+                        
+                        Spacer()
+                        
+                        HStack(spacing: 8) {
+                            ForEach(TemperatureUnit.allCases) { unit in
+                                let isSelected = locMgr.temperatureUnit == unit
+                                Button(action: {
+                                    locMgr.setTemperatureUnit(unit)
+                                    ThermalDiagnosticService.shared.runDiagnostic()
+                                }) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "thermometer.medium")
+                                            .font(.system(size: 10, weight: .bold))
+                                        Text(unit.displayName)
+                                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    }
+                                    .foregroundColor(isSelected ? Color.liquidCyan : Color.textSecondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(isSelected ? Color.liquidCyan.opacity(0.18) : Color.white.opacity(0.06))
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule().strokeBorder(isSelected ? Color.liquidCyan.opacity(0.6) : Color.white.opacity(0.12), lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(Color(hex: "0A0414").opacity(0.45))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    
                     // Option Row: Refresh interval
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
