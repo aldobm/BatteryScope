@@ -334,16 +334,32 @@ public struct MainView: View {
     
     // MARK: - Tab 1: Análisis Inteligente
     private var smartAnalysisView: some View {
-        VStack(spacing: 12) {
-            LiquidBatteryHeroView(
-                percent: service.snapshot.chargePercent,
-                isCharging: service.snapshot.isCharging,
-                watts: service.snapshot.systemPower > 0 ? service.snapshot.systemPower : service.snapshot.adapterPower,
-                healthPercent: service.snapshot.maxCapacityPercent,
-                condition: service.snapshot.condition
-            )
-            .scaleEffect(0.86)
-            .frame(height: 190)
+        let effectiveTemp = thermalService.virtualTempC > 0 ? thermalService.virtualTempC : service.snapshot.temperature
+        return VStack(spacing: 12) {
+            HStack(spacing: 44) {
+                LiquidBatteryHeroView(
+                    percent: service.snapshot.chargePercent,
+                    isCharging: service.snapshot.isCharging,
+                    watts: service.snapshot.systemPower > 0 ? service.snapshot.systemPower : service.snapshot.adapterPower,
+                    healthPercent: service.snapshot.maxCapacityPercent,
+                    condition: service.snapshot.condition
+                )
+                .scaleEffect(0.86)
+                .frame(width: 190, height: 190)
+                
+                LiquidThermalHeroView(
+                    tempC: effectiveTemp,
+                    cpuPercent: thermalService.totalCpuUsage,
+                    stateLabel: thermalService.thermalStateLabel,
+                    severityColor: thermalService.overallSeverity.color
+                )
+                .scaleEffect(0.86)
+                .frame(width: 190, height: 190)
+                .contentShape(Circle())
+                .onTapGesture {
+                    withAnimation(.spring(response: 0.3)) { selectedSection = .thermalDiagnostic }
+                }
+            }
             
             // Row 1: Battery & Power Summary
             HStack(spacing: 12) {

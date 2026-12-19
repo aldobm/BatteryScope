@@ -156,6 +156,146 @@ public struct LiquidBatteryHeroView: View {
     }
 }
 
+// MARK: - Hero Liquid Thermal Gauge (Matches Battery Hero Orb)
+
+public struct LiquidThermalHeroView: View {
+    public let tempC: Double
+    public let cpuPercent: Double
+    public let stateLabel: String
+    public let severityColor: Color
+    
+    @State private var isAnimating = false
+    
+    public init(tempC: Double, cpuPercent: Double, stateLabel: String, severityColor: Color) {
+        self.tempC = tempC
+        self.cpuPercent = cpuPercent
+        self.stateLabel = stateLabel
+        self.severityColor = severityColor
+    }
+    
+    private var primaryColor: Color {
+        if tempC >= 42.0 { return Color.liquidPink }
+        if tempC >= 38.0 { return Color.liquidAmber }
+        if tempC >= 35.0 { return Color(hex: "3A86FF") }
+        return Color(hex: "00F5D4")
+    }
+    
+    private var arcColors: [Color] {
+        if tempC >= 42.0 {
+            return [Color.liquidPink, Color(hex: "FF5E00"), Color.liquidPink]
+        } else if tempC >= 38.0 {
+            return [Color.liquidAmber, Color.liquidOrange, Color.liquidAmber]
+        } else if tempC >= 35.0 {
+            return [Color(hex: "3A86FF"), Color(hex: "00F5D4"), Color(hex: "3A86FF")]
+        } else {
+            return [Color(hex: "00F5D4"), Color(hex: "00D2FF"), Color(hex: "3A86FF"), Color(hex: "00F5D4")]
+        }
+    }
+    
+    // Map 20°C..55°C to 0.08..1.0
+    private var progress: CGFloat {
+        CGFloat(min(1.0, max(0.08, (tempC - 20.0) / 35.0)))
+    }
+    
+    public var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            primaryColor.opacity(0.20),
+                            Color(hex: "23113B").opacity(0.12),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 40,
+                        endRadius: 145
+                    )
+                )
+                .frame(width: 270, height: 270)
+                .scaleEffect(isAnimating ? 1.06 : 0.95)
+                .animation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true), value: isAnimating)
+            
+            Circle()
+                .fill(Color(hex: "0D061A").opacity(0.42))
+                .frame(width: 204, height: 204)
+                .overlay(
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.45), Color.white.opacity(0.06), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.5
+                        )
+                )
+            
+            Circle()
+                .stroke(Color.white.opacity(0.08), lineWidth: 13)
+                .frame(width: 180, height: 180)
+            
+            Circle()
+                .trim(from: 0.0, to: progress)
+                .stroke(
+                    AngularGradient(
+                        gradient: Gradient(colors: arcColors),
+                        center: .center,
+                        startAngle: .degrees(0),
+                        endAngle: .degrees(360)
+                    ),
+                    style: StrokeStyle(lineWidth: 13, lineCap: .round)
+                )
+                .frame(width: 180, height: 180)
+                .rotationEffect(.degrees(-90))
+                .shadow(color: primaryColor.opacity(0.65), radius: 10, x: 0, y: 0)
+            
+            VStack(spacing: 5) {
+                HStack(spacing: 4) {
+                    Image(systemName: tempC >= 38.0 ? "flame.fill" : "thermometer.medium")
+                        .foregroundColor(primaryColor)
+                        .font(.system(size: 10, weight: .bold))
+                    Text(stateLabel.uppercased())
+                        .font(.system(size: 10, weight: .black, design: .rounded))
+                        .foregroundColor(primaryColor)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(primaryColor.opacity(0.16))
+                .clipShape(Capsule())
+                
+                HStack(alignment: .lastTextBaseline, spacing: 2) {
+                    Text(String(format: "%.1f", tempC))
+                        .font(.system(size: 46, weight: .heavy, design: .rounded))
+                        .foregroundColor(.white)
+                    Text("°C")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundColor(Color.textSecondary)
+                }
+                
+                HStack(spacing: 5) {
+                    Image(systemName: "cpu")
+                        .font(.system(size: 10))
+                    Text(String(format: "%.0f%% CPU", cpuPercent))
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                }
+                .foregroundColor(Color.liquidAmber)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 4)
+                .background(Color(hex: "080313").opacity(0.6))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                )
+            }
+        }
+        .onAppear {
+            isAnimating = true
+        }
+    }
+}
+
 // MARK: - Big Glowing Action Button (Solo "Analizar" sin estrella como fue solicitado)
 
 public struct LiquidActionButton: View {
